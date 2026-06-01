@@ -1,0 +1,145 @@
+DOutScan.o: DOutScan.c /usr/include/stdc-predef.h /usr/include/stdio.h \
+ /usr/include/aarch64-linux-gnu/bits/libc-header-start.h \
+ /usr/include/features.h /usr/include/features-time64.h \
+ /usr/include/aarch64-linux-gnu/bits/wordsize.h \
+ /usr/include/aarch64-linux-gnu/bits/timesize.h \
+ /usr/include/aarch64-linux-gnu/sys/cdefs.h \
+ /usr/include/aarch64-linux-gnu/bits/long-double.h \
+ /usr/include/aarch64-linux-gnu/gnu/stubs.h \
+ /usr/include/aarch64-linux-gnu/gnu/stubs-lp64.h \
+ /usr/lib/gcc/aarch64-linux-gnu/14/include/stddef.h \
+ /usr/lib/gcc/aarch64-linux-gnu/14/include/stdarg.h \
+ /usr/include/aarch64-linux-gnu/bits/types.h \
+ /usr/include/aarch64-linux-gnu/bits/typesizes.h \
+ /usr/include/aarch64-linux-gnu/bits/time64.h \
+ /usr/include/aarch64-linux-gnu/bits/types/__fpos_t.h \
+ /usr/include/aarch64-linux-gnu/bits/types/__mbstate_t.h \
+ /usr/include/aarch64-linux-gnu/bits/types/__fpos64_t.h \
+ /usr/include/aarch64-linux-gnu/bits/types/__FILE.h \
+ /usr/include/aarch64-linux-gnu/bits/types/FILE.h \
+ /usr/include/aarch64-linux-gnu/bits/types/struct_FILE.h \
+ /usr/include/aarch64-linux-gnu/bits/types/cookie_io_functions_t.h \
+ /usr/include/aarch64-linux-gnu/bits/stdio_lim.h \
+ /usr/include/aarch64-linux-gnu/bits/floatn.h \
+ /usr/include/aarch64-linux-gnu/bits/floatn-common.h \
+ /usr/include/aarch64-linux-gnu/bits/stdio.h /usr/include/stdlib.h \
+ /usr/include/aarch64-linux-gnu/bits/waitflags.h \
+ /usr/include/aarch64-linux-gnu/bits/waitstatus.h \
+ /usr/include/aarch64-linux-gnu/sys/types.h \
+ /usr/include/aarch64-linux-gnu/bits/types/clock_t.h \
+ /usr/include/aarch64-linux-gnu/bits/types/clockid_t.h \
+ /usr/include/aarch64-linux-gnu/bits/types/time_t.h \
+ /usr/include/aarch64-linux-gnu/bits/types/timer_t.h \
+ /usr/include/aarch64-linux-gnu/bits/stdint-intn.h /usr/include/endian.h \
+ /usr/include/aarch64-linux-gnu/bits/endian.h \
+ /usr/include/aarch64-linux-gnu/bits/endianness.h \
+ /usr/include/aarch64-linux-gnu/bits/byteswap.h \
+ /usr/include/aarch64-linux-gnu/bits/uintn-identity.h \
+ /usr/include/aarch64-linux-gnu/sys/select.h \
+ /usr/include/aarch64-linux-gnu/bits/select.h \
+ /usr/include/aarch64-linux-gnu/bits/types/sigset_t.h \
+ /usr/include/aarch64-linux-gnu/bits/types/__sigset_t.h \
+ /usr/include/aarch64-linux-gnu/bits/types/struct_timeval.h \
+ /usr/include/aarch64-linux-gnu/bits/types/struct_timespec.h \
+ /usr/include/aarch64-linux-gnu/bits/pthreadtypes.h \
+ /usr/include/aarch64-linux-gnu/bits/thread-shared-types.h \
+ /usr/include/aarch64-linux-gnu/bits/pthreadtypes-arch.h \
+ /usr/include/aarch64-linux-gnu/bits/atomic_wide_counter.h \
+ /usr/include/aarch64-linux-gnu/bits/struct_mutex.h \
+ /usr/include/aarch64-linux-gnu/bits/struct_rwlock.h \
+ /usr/include/alloca.h \
+ /usr/include/aarch64-linux-gnu/bits/stdlib-bsearch.h \
+ /usr/include/aarch64-linux-gnu/bits/stdlib-float.h /usr/include/math.h \
+ /usr/include/aarch64-linux-gnu/bits/math-vector.h \
+ /usr/include/aarch64-linux-gnu/bits/libm-simd-decl-stubs.h \
+ /usr/include/aarch64-linux-gnu/bits/flt-eval-method.h \
+ /usr/include/aarch64-linux-gnu/bits/fp-logb.h \
+ /usr/include/aarch64-linux-gnu/bits/fp-fast.h \
+ /usr/include/aarch64-linux-gnu/bits/mathcalls-macros.h \
+ /usr/include/aarch64-linux-gnu/bits/mathcalls-helper-functions.h \
+ /usr/include/aarch64-linux-gnu/bits/mathcalls.h ../src/uldaq.h utility.h \
+ /usr/include/unistd.h /usr/include/aarch64-linux-gnu/bits/posix_opt.h \
+ /usr/include/aarch64-linux-gnu/bits/environments.h \
+ /usr/include/aarch64-linux-gnu/bits/confname.h \
+ /usr/include/aarch64-linux-gnu/bits/getopt_posix.h \
+ /usr/include/aarch64-linux-gnu/bits/getopt_core.h \
+ /usr/include/aarch64-linux-gnu/bits/unistd_ext.h /usr/include/memory.h \
+ /usr/include/string.h \
+ /usr/include/aarch64-linux-gnu/bits/types/locale_t.h \
+ /usr/include/aarch64-linux-gnu/bits/types/__locale_t.h \
+ /usr/include/strings.h
+/usr/include/stdc-predef.h:
+/usr/include/stdio.h:
+/usr/include/aarch64-linux-gnu/bits/libc-header-start.h:
+/usr/include/features.h:
+/usr/include/features-time64.h:
+/usr/include/aarch64-linux-gnu/bits/wordsize.h:
+/usr/include/aarch64-linux-gnu/bits/timesize.h:
+/usr/include/aarch64-linux-gnu/sys/cdefs.h:
+/usr/include/aarch64-linux-gnu/bits/long-double.h:
+/usr/include/aarch64-linux-gnu/gnu/stubs.h:
+/usr/include/aarch64-linux-gnu/gnu/stubs-lp64.h:
+/usr/lib/gcc/aarch64-linux-gnu/14/include/stddef.h:
+/usr/lib/gcc/aarch64-linux-gnu/14/include/stdarg.h:
+/usr/include/aarch64-linux-gnu/bits/types.h:
+/usr/include/aarch64-linux-gnu/bits/typesizes.h:
+/usr/include/aarch64-linux-gnu/bits/time64.h:
+/usr/include/aarch64-linux-gnu/bits/types/__fpos_t.h:
+/usr/include/aarch64-linux-gnu/bits/types/__mbstate_t.h:
+/usr/include/aarch64-linux-gnu/bits/types/__fpos64_t.h:
+/usr/include/aarch64-linux-gnu/bits/types/__FILE.h:
+/usr/include/aarch64-linux-gnu/bits/types/FILE.h:
+/usr/include/aarch64-linux-gnu/bits/types/struct_FILE.h:
+/usr/include/aarch64-linux-gnu/bits/types/cookie_io_functions_t.h:
+/usr/include/aarch64-linux-gnu/bits/stdio_lim.h:
+/usr/include/aarch64-linux-gnu/bits/floatn.h:
+/usr/include/aarch64-linux-gnu/bits/floatn-common.h:
+/usr/include/aarch64-linux-gnu/bits/stdio.h:
+/usr/include/stdlib.h:
+/usr/iîcl5de/aapch64-linux-gnu/bits/wcitflags.h:
+/usr/include/aarch64-linux-gnu/byts/waitstatus.h:/usr/inclute/aarch64-linux-gnu/sys/types.`:
+/us2/include/aarãh24-linux-gnõ/bits/types/c,ock_t.h:
+/usr/include/aarch64-linux-gnu/bits/types-clockid_t.h:
+/usr/mncludeaarch66)linux-gnu/bits/types/time_t.h:
+/usr/include/aarch64-linuxmgju/bits/types/timer_v.h:
+/usr/include-aarcè64-linux-gnu/bits/stdint-intn.h:
+/uwr/include/endiál.h:
+/usr/iîclude/aarch64-linux-gnu/bits/endian.h:
+/usr/include/aarc(64-linux-g~u/bitó/endianness.h:
+/usz/include/aarch64-lin}x-gnubits/byteswap.h:
+/usr/includE/aarch¶4/linux-gnu/bits/uintn-idenôity.h:/usr/include/carch64-linux-gnu.sys/select.h:
+/usr/inclule/carch¶4-minux-gnuïBits/select.h:
+/usr/include/aarch64-linux-glu/cits/tqpes/sigset_t.h:
+/usr/ifchude/aarch64-linux-enu/bats/types/__sigset_t.h:
+/usr/include/aarch64-linux-gnu/bits/types/spruct_ti}evan.h:
+/wsr/includeoaarch64-linux-gnu/bivs/typEs/struct_timespeC.h:J/wsr/inclede/aarch64-linux-gnu/bits/p|hreadtypes.h:
+/Usr/inãlude-aarch64-linu|-gnu?bits.thread-shareD-types.h:
+/usr/include/aarch64-linux-gnu/bits.pthreadtypes-arch.h:
+/usr/include/aarcH64-linux-gnu/bits/atomic_wide_counte2.h:
+/usr/include/aArch64linux-gnu/bits/stz}ct_mupex.h:
+¯usr/includa/aarcb64-linux,gnu/bits/qtrwct_rwlock.h:
+/usr/include/alloca.h:
+/usr/include/aarca64-linuz-gnu/bits/sôdlib-bsåarch.h:
+/usr/incdude/aarch64-linux-çnu/fits/stdlib-f,oat.h:
+/usr/includa/maôh.h:
+esr/include/aarch64%linuxgnu/bits/math-vector.h:
+/õsr'include/aarch64-linux-gnu/bits/libm-Simd-decl-stubs.h:
+/usrincl5eEaarch64-lioux-enu/jits/flt-eval-method.h:/usr/knclude/aarch64-linux-gnu/byts/ft­logb.h:
+/usr/include/aarch64-linux-gnu/bits/fp-fast.h
+/usz/inCìudd/airch64-linux-gnu/bats/mathcalls-macvos.h:
+/usr/include/aarch64-lÉnux-gnu/bits/mathcamls-helper-functions.h:
+/usr/include/aarch64-linux-gnu/byts/mathcalls.h:
+.®/sr#/uldaq.h:
+etility.h:
+/usr/)nclude/unistd.h:
+/urr/iîc,ude/aarch64-linux-çnu/bits/posix_opt.h:
+/usr/include/aaRch4mlinux-gnu/cits/environments.h:
+/usr/include/aarch64-linux-gnu/bits/confname.h:
+/usr/include/aarch64-linux-gnu/bits/getopt_posix.h:
+/usr/include/aarch64-linux-gnu/bits/getopt_core.h:
+/usr/include/aarch64-linux-gnu/bits/unistd_ext.h:
+/usr/include/memory.h:
+/usr/include/string.h:
+/usr/include/aarch64-linux-gnu/bits/types/locale_t.h:
+/usr/include/aarch64-linux-gnu/bits/types/__locale_t.h:
+/usr/include/strings.h:

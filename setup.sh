@@ -1,0 +1,456 @@
+#!/bin/bash
+
+# =============================================================================
+# SPSS Automated Peptide Synthesis System - Raspberry Pi Setup Script
+# =============================================================================
+# This script sets up a brand new Raspberry Pi with all necessary software
+# for running the peptide synthesis system.
+#
+# Run with: sudo ./setup.sh
+# =============================================================================
+
+set -e  # Exit on error
+
+# Colors for output
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+BLUE='\033[0;34m'
+NC='\033[0m' # No Color
+
+# Configuration
+HOTSPOT_SSID="royspss"
+HOTSPOT_PASSWORD="raspberry123"
+HOTSPOT_INTERFACE="wlan0"
+PROJECT_DIR="$HOME/SPSS_public"
+
+echo -e "${BLUE}"
+echo "============================================================================="
+echo "     SPSS Automated Peptide Synthesis System - Setup Script"
+echo "============================================================================="
+echo -e "${NC}"
+
+# Check if running as root
+if [ "$EUID" -ne 0 ]; then
+    echo -e "${RED}Please run this script with sudo:${NC}"
+    echo "sudo ./setup.sh"
+    exit 1
+fi
+
+# Get the actual user (not root)
+ACTUAL_USER=${SUDO_USER:-$USER}
+ACTUAL_HOME=$(eval echo ~$ACTUAL_USER)
+
+echo -e "${YELLOW}Setup will be performed for user: $ACTUAL_USER${NC}"
+echo ""
+
+# =============================================================================
+# STEP 1: Update and Upgrade System
+# =============================================================================
+echo -e "${GREEN}[Step 1/8] Updating and upgrading Raspberry Pi OS...${NC}"
+echo "This may take a while..."
+
+apt update
+apt upgrade -y
+apt dist-upgrade -y
+
+# Install essential packages
+apt install -y \
+    git \
+    curl \
+    wget \
+    vim \
+    htop \
+    i2c-tools \
+    usbutils \
+    network-manager \
+    realvnc-vnc-server \
+    realvnc-vnc-viewer \
+    dnsmasq \
+    hostapd
+
+echo -e "${GREEN}[Step 1/8] System update complete!${NC}"
+echo ""
+
+# =============================================================================
+# STEP 2: Install Miniforge (Conda for ARM)
+# =============================================================================
+echo -e "${GREEN}[Step 2/8] Installing Miniforge (Conda package manager)...${NC}"
+
+# Check if conda is already installed
+if command -v conda &> /dev/null; then
+    echo -e "${YELLOW}Conda is already installed. Skipping...${NC}"
+else
+    # Download and install Miniforge for ARM (Raspberry Pi)
+    MINIFORGE_URL="https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-Linux-aarch64.sh"
+    MINIFORGE_INSTALLER="/tmp/miniforge_installer.sh"
+
+    echo "Downloading Miniforge..."
+    wget -q "$MINIFORGE_URL" -O "$MINIFORGE_INSTALLER"
+
+    echo "Installing Miniforge..."
+    chmod +x "$MINIFORGE_INSTALLER"
+    sudo -u $ACTUAL_USER bash "$MINIFORGE_INSTALLER" -b -p "$ACTUAL_HOME/miniforge3"
+
+    # Initialize conda
+    sudo -u $ACTUAL_USER "$ACTUAL_HOME/miniforge3/bin/conda" init bash
+
+    # Clean up
+    rm -f "$MINIFORGE_INSTALLER"
+
+    echo -e "${GREEN}Miniforge installed successfully!${NC}"
+fi
+echo ""
+
+# =============================================================================
+# STEP 3: Create Python Environment and Install Dependencies
+# =============================================================================
+echo -e "${GREEN}[Step 3/8] Creating Python environment and installing dependencies...${NC}"
+
+# Source conda
+source "$ACTUAL_HOME/miniforge3/etc/profile.d/conda.sh"
+
+# Check if project directory exists
+if [ -d "$ACTUAL_HOME/SPSS_public" ]; then
+    echo "Project directory found at $ACTUAL_HOME/SPSS_public"
+    cd "$ACTUAL_HOME/SPSS_public"
+
+    # Create environment from environment.yml if it exists
+    if [ -f "environment.yml" ]; then
+        echo "Creating environment from environment.yml..."
+        sudo -u $ACTUAL_USER conda env create -f environment.yml --yes 2>/dev/null || \
+            sudo -u $ACTUAL_USER conda env update -f environment.yml
+    else
+        echo "Creating spss-env environment with basic packages..."
+        sudo -u $ACTUAL_USER conda create -n spss-env -c conda-forge \
+            numpy pandas scipy pip -y
+    fi
+else
+    echo -e "${YELLOW}Project directory not found at $ACTUAL_HOME/SPSS_public${NC}"
+    echo "Creating spss-env environment with basic packages..."
+    sudo -u $ACTUAL_USER conda create -n spss-env -c conda-forge \
+        numpy pandas scipy pip -y
+fi
+
+# Install pip packages
+echo "Installing uldaq and pyserial..."
+sudo -u $ACTUAL_USER conda run -n spss-env pip install uldaq pyserial jupyter
+
+echo -e "${GREEN}[Step 3/8] Python environment ready!${NC}"
+echo ""
+
+# =============================================================================
+# STEP 4: Install Visual Studio Code
+# =============================================================================
+echo -e "${GREEN}[Step 4/8] Installing Visual Studio Code...${NC}"
+
+if command -v code &> /dev/null; then
+    echo -e "${YELLOW}VS Code is already installed. Skipping...${NC}"
+else
+    echo "Installing VS Code..."
+
+    # Install dependencies
+    apt install -y \
+        apt-transport-https \
+        ca-certificates \
+        gnupg2 \
+        software-properties-common || true
+
+    # Add Microsoft GPG key and repository
+    curl -fsSL https://packages.microsoft.com/keys/microsoft.asc | gpg --dearmor -o /usr/share/keyrings/microsoft-archive-keyring.gpg || true
+
+    if [ ! -f "/etc/apt/sources.list.d/vscode.list" ]; then
+        echo "deb [arch=arm64 signed-by=/usr/share/keyrings/microsoft-archive-keyring.gpg] https://packages.microsoft.com/repos/code stable main" > /etc/apt/sources.list.d/vscode.list
+    fi
+
+    apt update
+    apt install -y code || {
+        echo -e "${YELLOW}Standard installation failed. Trying direct download...${NC}"
+        # Alternative: Download .deb directly
+        VSCODE_DEB="https://update.code.visualstudio.com/latest/linux-deb-arm64/stable"
+        wget -q "$VSCODE_DEB" -O /tmp/vscode.deb || {
+            echo -e "${RED}Failed to download VS Code. You can install it manually later.${NC}"
+            rm -f /tmp/vscode.deb
+        }
+        if [ -f /tmp/vscode.deb ]; then
+            apt install -y /tmp/vscode.deb || dpkg -i /tmp/vscode.deb || {
+                echo -e "${YELLOW}VS Code installation had issues. You may need to install manually.${NC}"
+            }
+            rm -f /tmp/vscode.deb
+        fi
+    fi
+
+    echo -e "${GREEN}VS Code installed successfully!${NC}"
+fi
+echo ""
+
+# =============================================================================
+# STEP 5: Configure VNC Server
+# =============================================================================
+echo -e "${GREEN}[Step 5/8] Configuring VNC Server for remote access...${NC}"
+
+# Enable VNC at boot
+systemctl enable vncserver-x11-serviced.service 2>/dev/null || true
+systemctl start vncserver-x11-serviced.service 2>/dev/null || true
+
+# Create VNC server systemd service for user
+mkdir -p /etc/systemd/system/vncserver@.service.d
+
+if [ ! -f "/etc/systemd/system/vncserver@.service" ]; then
+    cat > /etc/systemd/system/vncserver@.service << 'EOF'
+[Unit]
+Description=Start VNC Server at boot
+After=syslog.target network.target
+
+[Service]
+Type=forking
+User=%i
+ExecStartPre=-/usr/bin/vncserver -kill :1
+ExecStart=/usr/bin/vncserver :1 -geometry 1920x1080 -depth 24
+ExecStop=/usr/bin/vncserver -kill :1
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+    systemctl daemon-reload
+    systemctl enable vncserver@$ACTUAL_USER.service 2>/dev/null || true
+fi
+
+echo -e "${GREEN}[Step 5/8] VNC Server configured!${NC}"
+echo -e "${YELLOW}Note: You may need to set a VNC password by running 'vncpasswd' as the user${NC}"
+echo ""
+
+# =============================================================================
+# STEP 6: Setup WiFi Hotspot
+# =============================================================================
+echo -e "${GREEN}[Step 6/8] Setting up WiFi Hotspot...${NC}"
+
+# Try nmcli method first
+echo "Creating hotspot with NetworkManager..."
+nmcli connection down Hotspot 2>/dev/null || true
+nmcli connection delete Hotspot 2>/dev/null || true
+
+# Create the hotspot
+if nmcli device wifi hotspot ifname "$HOTSPOT_INTERFACE" ssid "$HOTSPOT_SSID" password "$HOTSPOT_PASSWORD" 2>/dev/null; then
+    # Set to auto-connect on boot
+    nmcli connection modify Hotspot connection.autoconnect yes 2>/dev/null || true
+    nmcli connection modify Hotspot connection.autoconnect-priority 100 2>/dev/null || true
+    echo -e "${GREEN}Hotspot created successfully with NetworkManager!${NC}"
+else
+    echo -e "${YELLOW}NetworkManager hotspot creation failed. Using hostapd method...${NC}"
+
+    # Stop NetworkManager for wlan0 temporarily
+    nmcli device set wlan0 managed no 2>/dev/null || true
+
+    # Stop services temporarily
+    systemctl stop dnsmasq 2>/dev/null || true
+    systemctl stop hostapd 2>/dev/null || true
+
+    # Configure static IP for hotspot
+    if ! grep -q "interface wlan0" /etc/dhcpcd.conf 2>/dev/null; then
+        cat >> /etc/dhcpcd.conf << EOF
+
+# WiFi Hotspot configuration
+interface wlan0
+    static ip_address=192.168.4.1/24
+    nohook wpa_supplicant
+EOF
+    fi
+
+    # Configure dnsmasq for DHCP
+    cat > /etc/dnsmasq.conf << EOF
+# SPSS Hotspot DHCP configuration
+interface=wlan0
+dhcp-range=192.168.4.2,192.168.4.20,255.255.255.0,24h
+domain=local
+address=/raspberrypi.local/192.168.4.1
+EOF
+
+    # Configure hostapd
+    cat > /etc/hostapd/hostapd.conf << EOF
+interface=wlan0
+driver=nl80211
+ssid=$HOTSPOT_SSID
+hw_mode=g
+channel=7
+wmm_enabled=0
+macaddr_acl=0
+auth_algs=1
+ignore_broadcast_ssid=0
+wpa=2
+wpa_passphrase=$HOTSPOT_PASSWORD
+wpa_key_mgmt=WPA-PSK
+wpa_pairwise=TKIP
+rsn_pairwise=CCMP
+EOF
+
+    # Point hostapd to config
+    echo 'DAEMON_CONF="/etc/hostapd/hostapd.conf"' > /etc/default/hostapd
+
+    # Enable services
+    systemctl unmask hostapd 2>/dev/null || true
+    systemctl enable hostapd 2>/dev/null || true
+    systemctl enable dnsmasq 2>/dev/null || true
+
+    echo -e "${GREEN}Hotspot configured with hostapd!${NC}"
+fi
+
+echo -e "${BLUE}Hotspot SSID: $HOTSPOT_SSID${NC}"
+echo -e "${BLUE}Hotspot Password: $HOTSPOT_PASSWORD${NC}"
+echo ""
+
+# =============================================================================
+# STEP 7: Configure Serial Port Permissions
+# =============================================================================
+echo -e "${GREEN}[Step 7/8] Configuring serial port permissions...${NC}"
+
+# Add user to dialout group for serial access
+usermod -a -G dialout $ACTUAL_USER
+
+# Add user to plugdev group for USB devices
+usermod -a -G plugdev $ACTUAL_USER 2>/dev/null || true
+
+# Configure udev rules for DAQ device (Measurement Computing USB devices)
+if [ ! -f "/etc/udev/rules.d/50-uldaq.rules" ]; then
+    cat > /etc/udev/rules.d/50-uldaq.rules << 'EOF'
+# Measurement Computing USB devices
+SUBSYSTEM=="usb", ATTR{idVendor}=="09db", MODE="0666"
+EOF
+    udevadm control --reload-rules
+    udevadm trigger
+fi
+
+echo -e "${GREEN}[Step 7/8] Serial permissions configured!${NC}"
+echo -e "${YELLOW}Note: User needs to log out and back in for group changes to take effect${NC}"
+echo ""
+
+# =============================================================================
+# STEP 8: Create Desktop Shortcuts and Startup Scripts
+# =============================================================================
+echo -e "${GREEN}[Step 8/8] Creating desktop shortcuts and startup scripts...${NC}"
+
+# Create desktop directory if it doesn't exist
+DESKTOP_DIR="$ACTUAL_HOME/Desktop"
+mkdir -p "$DESKTOP_DIR"
+
+# Create desktop shortcut for main application
+cat > "$DESKTOP_DIR/SPSS-Synthesis.desktop" << EOF
+[Desktop Entry]
+Name=SPSS Synthesis
+Comment=Start Peptide Synthesis System
+Exec=bash -c "cd $ACTUAL_HOME/SPSS_public && source $ACTUAL_HOME/miniforge3/etc/profile.d/conda.sh && conda activate spss-env && python src/main.py"
+Icon=application-x-executable
+Terminal=true
+Type=Application
+Categories=Science;
+EOF
+
+# Create desktop shortcut for cleaning application
+cat > "$DESKTOP_DIR/SPSS-Cleaning.desktop" << EOF
+[Desktop Entry]
+Name=SPSS Cleaning
+Comment=Start Cleaning System
+Exec=bash -c "cd $ACTUAL_HOME/SPSS_public && source $ACTUAL_HOME/miniforge3/etc/profile.d/conda.sh && conda activate spss-env && python src/misc_ops.py"
+Icon=application-x-executable
+Terminal=true
+Type=Application
+Categories=Science;
+EOF
+
+# Create desktop shortcut for Jupyter
+cat > "$DESKTOP_DIR/SPSS-Jupyter.desktop" << EOF
+[Desktop Entry]
+Name=SPSS Jupyter
+Comment=Start Jupyter Notebook
+Exec=bash -c "cd $ACTUAL_HOME/SPSS_public && source $ACTUAL_HOME/miniforge3/etc/profile.d/conda.sh && conda activate spss-env && jupyter notebook"
+Icon=application-x-executable
+Terminal=true
+Type=Application
+Categories=Development;
+EOF
+
+# Create desktop shortcut for VS Code
+cat > "$DESKTOP_DIR/VS-Code.desktop" << EOF
+[Desktop Entry]
+Name=VS Code
+Comment=Visual Studio Code
+Exec=code $ACTUAL_HOME/SPSS_public
+Icon=vscode
+Terminal=false
+Type=Application
+Categories=Development;
+EOF
+
+# Set permissions for desktop files
+chown $ACTUAL_USER:$ACTUAL_USER "$DESKTOP_DIR"/*.desktop 2>/dev/null || true
+chmod +x "$DESKTOP_DIR"/*.desktop 2>/dev/null || true
+
+# Create a quick start script
+cat > "$ACTUAL_HOME/start_spss.sh" << 'SCRIPT'
+#!/bin/bash
+# Quick start script for SPSS system
+
+cd $HOME/SPSS_public
+source $HOME/miniforge3/etc/profile.d/conda.sh
+conda activate spss-env
+
+echo ""
+echo "=========================================="
+echo "  SPSS Peptide Synthesis System"
+echo "=========================================="
+echo ""
+echo "Options:"
+echo "  1) Start Synthesis GUI"
+echo "  2) Start Cleaning GUI"
+echo "  3) Start Jupyter Notebook"
+echo "  4) Exit"
+echo ""
+read -p "Select option (1-4): " choice
+
+case $choice in
+    1) python src/main.py ;;
+    2) python src/misc_ops.py ;;
+    3) jupyter notebook ;;
+    4) exit 0 ;;
+    *) echo "Invalid option"; exit 1 ;;
+esac
+SCRIPT
+
+chmod +x "$ACTUAL_HOME/start_spss.sh"
+chown $ACTUAL_USER:$ACTUAL_USER "$ACTUAL_HOME/start_spss.sh"
+
+echo -e "${GREEN}[Step 8/8] Desktop shortcuts created!${NC}"
+echo ""
+
+# =============================================================================
+# SETUP COMPLETE
+# =============================================================================
+echo -e "${GREEN}"
+echo "============================================================================="
+echo "                    SETUP COMPLETE!"
+echo "=============================================================================${NC}"
+echo ""
+echo -e "${BLUE}System Information:${NC}"
+echo "  - WiFi Hotspot SSID: $HOTSPOT_SSID"
+echo "  - WiFi Password: $HOTSPOT_PASSWORD"
+echo "  - VNC Address: raspberrypi.local:1"
+echo "  - Project Directory: $ACTUAL_HOME/SPSS_public"
+echo ""
+echo -e "${YELLOW}Important Next Steps:${NC}"
+echo "  1. Log out and log back in (or reboot) for group permissions to take effect"
+echo "  2. Set VNC password: Run 'vncpasswd' in terminal as regular user"
+echo "  3. Connect hardware: Syringe pump (USB), DAQ device (USB)"
+echo ""
+echo -e "${BLUE}To start the system:${NC}"
+echo "  - Double-click 'SPSS Synthesis' on desktop, OR"
+echo "  - Run: ~/start_spss.sh, OR"
+echo "  - Run manually:"
+echo "    cd ~/SPSS_public"
+echo "    conda activate spss-env"
+echo "    python src/main.py"
+echo ""
+echo -e "${BLUE}To reboot now:${NC}"
+echo "  sudo reboot"
+echo ""
+echo -e "${GREEN}Thank you for setting up the SPSS Peptide Synthesis System!${NC}"
