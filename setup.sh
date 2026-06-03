@@ -22,7 +22,7 @@ NC='\033[0m' # No Color
 HOTSPOT_SSID="royspss"
 HOTSPOT_PASSWORD="raspberry123"
 HOTSPOT_INTERFACE="wlan0"
-PROJECT_DIR="$HOME/SPSS_public"
+PROJECT_DIR="$HOME/BOB_public"
 
 echo -e "${BLUE}"
 echo "============================================================================="
@@ -123,9 +123,9 @@ echo -e "${GREEN}[Step 3/8] Creating Python environment and installing dependenc
 source "$ACTUAL_HOME/miniforge3/etc/profile.d/conda.sh"
 
 # Check if project directory exists
-if [ -d "$ACTUAL_HOME/SPSS_public" ]; then
-    echo "Project directory found at $ACTUAL_HOME/SPSS_public"
-    cd "$ACTUAL_HOME/SPSS_public"
+if [ -d "$ACTUAL_HOME/BOB_public" ]; then
+    echo "Project directory found at $ACTUAL_HOME/BOB_public"
+    cd "$ACTUAL_HOME/BOB_public"
 
     # Create environment from environment.yml if it exists
     if [ -f "environment.yml" ]; then
@@ -138,7 +138,7 @@ if [ -d "$ACTUAL_HOME/SPSS_public" ]; then
             numpy pandas scipy pip -y
     fi
 else
-    echo -e "${YELLOW}Project directory not found at $ACTUAL_HOME/SPSS_public${NC}"
+    echo -e "${YELLOW}Project directory not found at $ACTUAL_HOME/BOB_public${NC}"
     echo "Creating spss-env environment with basic packages..."
     sudo -u $ACTUAL_USER "$CONDA_BIN" create -n spss-env -c conda-forge \
         numpy pandas scipy pip -y
@@ -152,22 +152,22 @@ if ldconfig -p | grep -q libuldaq; then
 else
     echo "Building and installing libuldaq C library..."
     ULDAQ_SRC=""
-    if [ -d "$ACTUAL_HOME/SPSS_public/libuldaq-1.2.1" ]; then
-        ULDAQ_SRC="$ACTUAL_HOME/SPSS_public/libuldaq-1.2.1"
-    elif [ -f "$ACTUAL_HOME/SPSS_public/libuldaq-1.2.1.tar.bz2" ]; then
+    if [ -d "$ACTUAL_HOME/BOB_public/libuldaq-1.2.1" ]; then
+        ULDAQ_SRC="$ACTUAL_HOME/BOB_public/libuldaq-1.2.1"
+    elif [ -f "$ACTUAL_HOME/BOB_public/libuldaq-1.2.1.tar.bz2" ]; then
         echo "Extracting libuldaq-1.2.1.tar.bz2..."
-        tar -xjf "$ACTUAL_HOME/SPSS_public/libuldaq-1.2.1.tar.bz2" -C "$ACTUAL_HOME/SPSS_public"
-        ULDAQ_SRC="$ACTUAL_HOME/SPSS_public/libuldaq-1.2.1"
+        tar -xjf "$ACTUAL_HOME/BOB_public/libuldaq-1.2.1.tar.bz2" -C "$ACTUAL_HOME/BOB_public"
+        ULDAQ_SRC="$ACTUAL_HOME/BOB_public/libuldaq-1.2.1"
     fi
 
     if [ -n "$ULDAQ_SRC" ]; then
         cd "$ULDAQ_SRC"
         ./configure && make && make install
         ldconfig
-        cd "$ACTUAL_HOME/SPSS_public"
+        cd "$ACTUAL_HOME/BOB_public"
         echo -e "${GREEN}libuldaq C library installed!${NC}"
     else
-        echo -e "${RED}libuldaq source not found in $ACTUAL_HOME/SPSS_public; the uldaq Python package will not work until it is built.${NC}"
+        echo -e "${RED}libuldaq source not found in $ACTUAL_HOME/BOB_public; the uldaq Python package will not work until it is built.${NC}"
     fi
 fi
 
@@ -175,8 +175,8 @@ fi
 # (uldaq, pyserial) AND puts the `src` package on the Python path, so notebooks
 # and scripts can `import src.ops` from anywhere without sys.path hacks.
 echo "Installing the SPSS project (editable) and Jupyter..."
-if [ -f "$ACTUAL_HOME/SPSS_public/pyproject.toml" ]; then
-    sudo -u $ACTUAL_USER "$CONDA_BIN" run -n spss-env pip install -e "$ACTUAL_HOME/SPSS_public" jupyter
+if [ -f "$ACTUAL_HOME/BOB_public/pyproject.toml" ]; then
+    sudo -u $ACTUAL_USER "$CONDA_BIN" run -n spss-env pip install -e "$ACTUAL_HOME/BOB_public" jupyter
 else
     echo -e "${YELLOW}pyproject.toml not found; installing dependencies directly.${NC}"
     sudo -u $ACTUAL_USER "$CONDA_BIN" run -n spss-env pip install uldaq pyserial jupyter
@@ -389,7 +389,7 @@ cat > "$DESKTOP_DIR/SPSS-Synthesis.desktop" << EOF
 [Desktop Entry]
 Name=SPSS Synthesis
 Comment=Start Peptide Synthesis System
-Exec=bash -c "cd $ACTUAL_HOME/SPSS_public && source $ACTUAL_HOME/miniforge3/etc/profile.d/conda.sh && conda activate spss-env && python step_mode.py"
+Exec=bash -c "cd $ACTUAL_HOME/BOB_public && source $ACTUAL_HOME/miniforge3/etc/profile.d/conda.sh && conda activate spss-env && python step_mode.py"
 Icon=application-x-executable
 Terminal=true
 Type=Application
@@ -401,7 +401,7 @@ cat > "$DESKTOP_DIR/SPSS-Cleaning.desktop" << EOF
 [Desktop Entry]
 Name=SPSS Cleaning
 Comment=Start Cleaning System
-Exec=bash -c "cd $ACTUAL_HOME/SPSS_public && source $ACTUAL_HOME/miniforge3/etc/profile.d/conda.sh && conda activate spss-env && python clean_mode.py"
+Exec=bash -c "cd $ACTUAL_HOME/BOB_public && source $ACTUAL_HOME/miniforge3/etc/profile.d/conda.sh && conda activate spss-env && python clean_mode.py"
 Icon=application-x-executable
 Terminal=true
 Type=Application
@@ -413,7 +413,7 @@ cat > "$DESKTOP_DIR/SPSS-Jupyter.desktop" << EOF
 [Desktop Entry]
 Name=SPSS Jupyter
 Comment=Start Jupyter Notebook
-Exec=bash -c "cd $ACTUAL_HOME/SPSS_public && source $ACTUAL_HOME/miniforge3/etc/profile.d/conda.sh && conda activate spss-env && jupyter notebook"
+Exec=bash -c "cd $ACTUAL_HOME/BOB_public && source $ACTUAL_HOME/miniforge3/etc/profile.d/conda.sh && conda activate spss-env && jupyter notebook"
 Icon=application-x-executable
 Terminal=true
 Type=Application
@@ -425,7 +425,7 @@ cat > "$DESKTOP_DIR/VS-Code.desktop" << EOF
 [Desktop Entry]
 Name=VS Code
 Comment=Visual Studio Code
-Exec=code $ACTUAL_HOME/SPSS_public
+Exec=code $ACTUAL_HOME/BOB_public
 Icon=vscode
 Terminal=false
 Type=Application
@@ -441,7 +441,7 @@ cat > "$ACTUAL_HOME/start_spss.sh" << 'SCRIPT'
 #!/bin/bash
 # Quick start script for SPSS system
 
-cd $HOME/SPSS_public
+cd $HOME/BOB_public
 source $HOME/miniforge3/etc/profile.d/conda.sh
 conda activate spss-env
 
@@ -485,7 +485,7 @@ echo -e "${BLUE}System Information:${NC}"
 echo "  - WiFi Hotspot SSID: $HOTSPOT_SSID"
 echo "  - WiFi Password: $HOTSPOT_PASSWORD"
 echo "  - VNC Address: raspberrypi.local:1"
-echo "  - Project Directory: $ACTUAL_HOME/SPSS_public"
+echo "  - Project Directory: $ACTUAL_HOME/BOB_public"
 echo ""
 echo -e "${YELLOW}Important Next Steps:${NC}"
 echo "  1. Log out and log back in (or reboot) for group permissions to take effect"
@@ -496,7 +496,7 @@ echo -e "${BLUE}To start the system:${NC}"
 echo "  - Double-click 'SPSS Synthesis' on desktop, OR"
 echo "  - Run: ~/start_spss.sh, OR"
 echo "  - Run manually:"
-echo "    cd ~/SPSS_public"
+echo "    cd ~/BOB_public"
 echo "    conda activate spss-env"
 echo "    python src/main.py"
 echo ""

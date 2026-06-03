@@ -195,7 +195,7 @@ To connect:
 ```
 1. Power on Raspberry Pi
 2. Open terminal
-3. cd ~/SPSS_public
+3. cd ~/BOB_public
 4. conda activate spss-env
 5. python step_mode.py
 6. Press "Init Pump", then "START CYCLE"
@@ -215,7 +215,7 @@ Press the **Stop** button in the GUI, or press `Ctrl+C` in the terminal.
 ## File Structure
 
 ```
-SPSS_public/
+BOB_public/
 ├── README.md              # This file — software setup & usage
 ├── HARDWARE.md            # Hardware build, wiring, valve configuration
 ├── PROCESS.md             # Step-by-step synthesis process flow charts
