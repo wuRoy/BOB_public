@@ -41,6 +41,12 @@ fi
 ACTUAL_USER=${SUDO_USER:-$USER}
 ACTUAL_HOME=$(eval echo ~$ACTUAL_USER)
 
+# Full path to the conda binary. `conda init` only edits the user's ~/.bashrc,
+# which is NOT sourced by `sudo -u $ACTUAL_USER ...` subshells, so calling bare
+# `conda` from this root script fails with "conda: command not found". Always
+# invoke conda through this absolute path instead.
+CONDA_BIN="$ACTUAL_HOME/miniforge3/bin/conda"
+
 echo -e "${YELLOW}Setup will be performed for user: $ACTUAL_USER${NC}"
 echo ""
 
@@ -78,7 +84,7 @@ echo ""
 echo -e "${GREEN}[Step 2/8] Installing Miniforge (Conda package manager)...${NC}"
 
 # Check if conda is already installed
-if command -v conda &> /dev/null; then
+if command -v conda &> /dev/null || [ -x "$CONDA_BIN" ]; then
     echo -e "${YELLOW}Conda is already installed. Skipping...${NC}"
 else
     # Download and install Miniforge for ARM (Raspberry Pi)
@@ -118,23 +124,23 @@ if [ -d "$ACTUAL_HOME/SPSS_public" ]; then
     # Create environment from environment.yml if it exists
     if [ -f "environment.yml" ]; then
         echo "Creating environment from environment.yml..."
-        sudo -u $ACTUAL_USER conda env create -f environment.yml --yes 2>/dev/null || \
-            sudo -u $ACTUAL_USER conda env update -f environment.yml
+        sudo -u $ACTUAL_USER "$CONDA_BIN" env create -f environment.yml --yes 2>/dev/null || \
+            sudo -u $ACTUAL_USER "$CONDA_BIN" env update -f environment.yml
     else
         echo "Creating spss-env environment with basic packages..."
-        sudo -u $ACTUAL_USER conda create -n spss-env -c conda-forge \
+        sudo -u $ACTUAL_USER "$CONDA_BIN" create -n spss-env -c conda-forge \
             numpy pandas scipy pip -y
     fi
 else
     echo -e "${YELLOW}Project directory not found at $ACTUAL_HOME/SPSS_public${NC}"
     echo "Creating spss-env environment with basic packages..."
-    sudo -u $ACTUAL_USER conda create -n spss-env -c conda-forge \
+    sudo -u $ACTUAL_USER "$CONDA_BIN" create -n spss-env -c conda-forge \
         numpy pandas scipy pip -y
 fi
 
 # Install pip packages
 echo "Installing uldaq and pyserial..."
-sudo -u $ACTUAL_USER conda run -n spss-env pip install uldaq pyserial jupyter
+sudo -u $ACTUAL_USER "$CONDA_BIN" run -n spss-env pip install uldaq pyserial jupyter
 
 echo -e "${GREEN}[Step 3/8] Python environment ready!${NC}"
 echo ""
@@ -178,7 +184,7 @@ else
             }
             rm -f /tmp/vscode.deb
         fi
-    fi
+    }
 
     echo -e "${GREEN}VS Code installed successfully!${NC}"
 fi
