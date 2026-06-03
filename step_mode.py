@@ -7,10 +7,13 @@
 #   3) Machine dispenses DIPEA, HBTU, DMF -> coupling wait -> wash -> deprotect
 #      -> wash. Status panel shows progress.
 #   4) Step counter advances; user adds the next amino acid and repeats.
+#
+# The layout is Apple-styled and reflows for touch: on a wide screen (laptop /
+# tablet-landscape) the parameters sit beside the controls; on a narrow screen
+# (phone / tablet-portrait) everything stacks into one scrollable column.
 
 import sys
 import time
-import platform
 import threading
 import tkinter as tk
 from tkinter import messagebox
@@ -19,11 +22,17 @@ from concurrent.futures import ThreadPoolExecutor
 try:
     from src.ops import initiation, step_cycle, StepCycleAborted
     from src.utils import send_command
-    from src.misc_ops import NumpadDialog
+    from src.ui_kit import (
+        COLORS, WIDE_BREAKPOINT, make_fonts, make_header, value_pill,
+        RoundedButton, Card, ScrollFrame, NumpadDialog,
+    )
 except Exception:
     from ops import initiation, step_cycle, StepCycleAborted
     from utils import send_command
-    from misc_ops import NumpadDialog
+    from ui_kit import (
+        COLORS, WIDE_BREAKPOINT, make_fonts, make_header, value_pill,
+        RoundedButton, Card, ScrollFrame, NumpadDialog,
+    )
 
 
 # ============================================================================
@@ -55,17 +64,12 @@ class StepModeApp(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title("Step-by-Step Synthesis")
-        self.configure(bg="#ffffff")
+        self.configure(bg=COLORS["bg"])
         self.attributes("-fullscreen", True)
         self.bind("<Escape>", self._toggle_fullscreen)
         self.bind("<Control-q>", lambda e: self._quit())
 
-        base = ".SF NS Text" if platform.system() == "Darwin" else "Helvetica"
-        self.F_HUGE = (base, 28, "bold")
-        self.F_BIG  = (base, 22, "bold")
-        self.F_MED  = (base, 18, "bold")
-        self.F_STD  = (base, 14)
-        self.F_MONO = ("Menlo" if platform.system() == "Darwin" else "Consolas", 13)
+        self.fonts = make_fonts(self)
 
         # Mutable state ------------------------------------------------------
         self.params = dict(DEFAULTS)
@@ -73,6 +77,7 @@ class StepModeApp(tk.Tk):
         self.busy = False
         self.stop_event = threading.Event()
         self.pool = ThreadPoolExecutor(max_workers=1)
+        self._wide = None   # current layout mode; set on first <Configure>
 
         self._build_ui()
         self._log("Ready. Add the first amino acid, then press Start Cycle.")
@@ -81,24 +86,95 @@ class StepModeApp(tk.Tk):
     # UI
     # ------------------------------------------------------------------
     def _build_ui(self):
-        # Header
-        header = tk.Frame(self, bg="#0078d4", height=80)
-        header.pack(fill="x")
-        tk.Label(header, text="Step-by-Step Synthesis",
-                 bg="#0078d4", fg="white", font=self.F_HUGE)\
-            .place(relx=0.5, rely=0.5, anchor="center")
+        f = self.fonts
+        make_header(self, f, "Step-by-Step Synthesis",
+                    "Hand-load each amino acid, then run a coupling cycle").pack(fill="x")
 
-        body = tk.Frame(self, bg="#ffffff")
-        body.pack(fill="both", expand=True, padx=16, pady=12)
+        # Scrollable content so nothing is clipped on a phone.
+        scroller = ScrollFrame(self)
+        scroller.pack(fill="both", expand=True)
+        body = scroller.body
+        body.configure(padx=0)
 
-        # Left: parameter grid
-        left = tk.Frame(body, bg="#ffffff")
-        left.pack(side="left", fill="both", expand=True, padx=(0, 12))
+        # Two columns that either sit side-by-side or stack (see _relayout).
+        self.col_controls = tk.Frame(body, bg=COLORS["bg"])
+        self.col_params = tk.Frame(body, bg=COLORS["bg"])
 
-        tk.Label(left, text="Parameters", font=self.F_BIG,
-                 bg="#ffffff", fg="black").pack(anchor="w", pady=(0, 6))
+        self._build_controls(self.col_controls)
+        self._build_params(self.col_params)
 
-        self._param_labels = {}
+        body.bind("<Configure>", self._on_resize)
+
+    # -- left/top: controls + status -----------------------------------
+    def _build_controls(self, parent):
+        f = self.fonts
+        pad = {"padx": 14, "pady": 8}
+
+        # Step counter card
+        step_card = Card(parent)
+        step_card.pack(fill="x", **pad)
+        sc = step_card.inner
+        tk.Label(sc, text="NEXT AMINO ACID", bg=COLORS["card"],
+                 fg=COLORS["secondary"], font=f["small"]).pack(anchor="w")
+        row = tk.Frame(sc, bg=COLORS["card"])
+        row.pack(fill="x", pady=(2, 0))
+        self.step_lbl = tk.Label(row, text=f"#{self.step_no + 1}", bg=COLORS["card"],
+                                 fg=COLORS["blue"], font=f["title"])
+        self.step_lbl.pack(side="left")
+        RoundedButton(row, text="Reset count", command=self._reset_step,
+                      fill=COLORS["card"], press_fill=COLORS["field"],
+                      fg=COLORS["blue"], font=f["body"], height=44, radius=14,
+                      container_bg=COLORS["card"]).pack(side="right")
+
+        # Primary action
+        self.start_btn = RoundedButton(
+            parent, text="START CYCLE", command=self._on_start,
+            fill=COLORS["green"], press_fill=COLORS["green_press"],
+            font=f["btn_lg"], height=84, radius=22)
+        self.start_btn.pack(fill="x", **pad)
+
+        # Secondary actions row
+        sec = tk.Frame(parent, bg=COLORS["bg"])
+        sec.pack(fill="x", **pad)
+        self.stop_btn = RoundedButton(
+            sec, text="Stop", command=self._on_stop, fill=COLORS["red"],
+            press_fill=COLORS["red_press"], font=f["btn"], height=60)
+        self.stop_btn.pack(side="left", expand=True, fill="x", padx=(0, 5))
+        self.stop_btn.set_enabled(False)
+        RoundedButton(sec, text="Init Pump", command=self._on_init,
+                      fill=COLORS["blue"], press_fill=COLORS["blue_press"],
+                      font=f["btn"], height=60).pack(side="left", expand=True,
+                                                     fill="x", padx=5)
+        RoundedButton(sec, text="Quit", command=self._quit, fill=COLORS["gray"],
+                      press_fill=COLORS["gray_press"], font=f["btn"],
+                      height=60).pack(side="left", expand=True, fill="x",
+                                      padx=(5, 0))
+
+        # Status log card
+        log_card = Card(parent, padding=12)
+        log_card.pack(fill="both", expand=True, **pad)
+        lc = log_card.inner
+        tk.Label(lc, text="STATUS", bg=COLORS["card"], fg=COLORS["secondary"],
+                 font=f["small"]).pack(anchor="w", pady=(0, 6))
+        log_wrap = tk.Frame(lc, bg=COLORS["card"])
+        log_wrap.pack(fill="both", expand=True)
+        self.log = tk.Text(log_wrap, font=f["mono"], height=10, wrap="word",
+                           bg=COLORS["card"], fg=COLORS["label"], bd=0,
+                           highlightthickness=0, relief="flat")
+        self.log.pack(side="left", fill="both", expand=True)
+        sb = tk.Scrollbar(log_wrap, command=self.log.yview)
+        sb.pack(side="right", fill="y")
+        self.log.configure(yscrollcommand=sb.set)
+
+    # -- right/bottom: parameter list ----------------------------------
+    def _build_params(self, parent):
+        f = self.fonts
+        card = Card(parent)
+        card.pack(fill="both", expand=True, padx=14, pady=8)
+        c = card.inner
+        tk.Label(c, text="PARAMETERS", bg=COLORS["card"], fg=COLORS["secondary"],
+                 font=f["small"]).pack(anchor="w", pady=(0, 8))
+
         rows = [
             ("HBTU_volume",         "HBTU volume",          "µL"),
             ("DIPEA_volume",        "DIPEA (base) volume",  "µL"),
@@ -110,94 +186,74 @@ class StepModeApp(tk.Tk):
             ("wash_repeats",        "Wash repeats",         "x"),
             ("vacuum_time",         "Vacuum time",          "s"),
         ]
-        grid = tk.Frame(left, bg="#ffffff")
-        grid.pack(fill="x")
+        self._param_vars = {}
         for i, (key, label, unit) in enumerate(rows):
-            tk.Label(grid, text=label, font=self.F_MED,
-                     bg="#ffffff", fg="black", anchor="w")\
-                .grid(row=i, column=0, sticky="w", padx=(0, 8), pady=4)
-            val = tk.Label(grid, text=str(self.params[key]), font=self.F_MED,
-                           bg="#e9ecef", fg="black", width=8, anchor="e")
-            val.grid(row=i, column=1, sticky="e", padx=(0, 8), pady=4)
-            tk.Label(grid, text=unit, font=self.F_STD,
-                     bg="#ffffff", fg="black", width=4, anchor="w")\
-                .grid(row=i, column=2, sticky="w", padx=(0, 8), pady=4)
-            tk.Button(grid, text="Set", font=self.F_STD, bg="#6c757d",
-                      fg="white", bd=0, activebackground="#5a6268",
-                      command=lambda k=key, lbl=label, u=unit: self._edit_param(k, lbl, u))\
-                .grid(row=i, column=3, sticky="ew", padx=(0, 0), pady=4, ipadx=10)
-            self._param_labels[key] = val
-        grid.columnconfigure(0, weight=1)
+            if i:
+                tk.Frame(c, bg=COLORS["hairline"], height=1).pack(fill="x")
+            self._param_row(c, key, label, unit)
 
-        # Right: status + controls
-        right = tk.Frame(body, bg="#ffffff")
-        right.pack(side="right", fill="both", expand=True)
+    def _param_row(self, parent, key, label, unit):
+        f = self.fonts
+        row = tk.Frame(parent, bg=COLORS["card"])
+        row.pack(fill="x", pady=6)
+        tk.Label(row, text=label, bg=COLORS["card"], fg=COLORS["label"],
+                 font=f["body"], anchor="w").pack(side="left")
+        RoundedButton(row, text="Set",
+                      command=lambda: self._edit_param(key, label, unit),
+                      fill=COLORS["field"], press_fill=COLORS["hairline"],
+                      fg=COLORS["blue"], font=f["small"], height=40, radius=12,
+                      container_bg=COLORS["card"]).pack(side="right", padx=(8, 0))
+        tk.Label(row, text=unit, bg=COLORS["card"], fg=COLORS["secondary"],
+                 font=f["small"], width=3).pack(side="right")
+        var = tk.StringVar(value=str(self.params[key]))
+        value_pill(row, f, textvariable=var, width=7).pack(side="right")
+        self._param_vars[key] = var
 
-        # Step counter
-        step_frame = tk.Frame(right, bg="#ffffff")
-        step_frame.pack(fill="x", pady=(0, 8))
-        tk.Label(step_frame, text="Next amino acid:",
-                 font=self.F_BIG, bg="#ffffff", fg="black").pack(side="left")
-        self.step_lbl = tk.Label(step_frame, text=f"#{self.step_no + 1}",
-                                 font=self.F_HUGE, bg="#ffffff", fg="#0078d4")
-        self.step_lbl.pack(side="left", padx=(8, 0))
-        tk.Button(step_frame, text="Reset count", font=self.F_STD,
-                  bg="#6c757d", fg="white", bd=0,
-                  activebackground="#5a6268",
-                  command=self._reset_step).pack(side="right")
+    # ------------------------------------------------------------------
+    # Responsive layout
+    # ------------------------------------------------------------------
+    def _on_resize(self, event):
+        wide = event.width >= WIDE_BREAKPOINT
+        if wide != self._wide:
+            self._wide = wide
+            self._relayout(wide)
 
-        # Big Start button
-        self.start_btn = tk.Button(
-            right, text="START CYCLE", font=self.F_HUGE,
-            bg="#28a745", fg="white", bd=0,
-            activebackground="#218838",
-            command=self._on_start,
-        )
-        self.start_btn.pack(fill="x", ipady=24, pady=(0, 8))
+    def _relayout(self, wide):
+        body = self.col_controls.master
+        self.col_controls.grid_forget()
+        self.col_params.grid_forget()
+        for i in range(2):
+            body.columnconfigure(i, weight=0)
+            body.rowconfigure(i, weight=0)
 
-        # Secondary controls
-        sec = tk.Frame(right, bg="#ffffff")
-        sec.pack(fill="x", pady=(0, 8))
-        self.stop_btn = tk.Button(
-            sec, text="Stop", font=self.F_BIG,
-            bg="#dc3545", fg="white", bd=0,
-            activebackground="#c82333",
-            command=self._on_stop, state="disabled",
-        )
-        self.stop_btn.pack(side="left", expand=True, fill="x",
-                           padx=(0, 4), ipady=10)
-        tk.Button(sec, text="Init Pump", font=self.F_BIG,
-                  bg="#0078d4", fg="white", bd=0,
-                  activebackground="#005a9e",
-                  command=self._on_init)\
-            .pack(side="left", expand=True, fill="x",
-                  padx=(4, 4), ipady=10)
-        tk.Button(sec, text="Quit", font=self.F_BIG,
-                  bg="#6c757d", fg="white", bd=0,
-                  activebackground="#5a6268",
-                  command=self._quit)\
-            .pack(side="left", expand=True, fill="x",
-                  padx=(4, 0), ipady=10)
-
-        # Status log
-        tk.Label(right, text="Status", font=self.F_BIG,
-                 bg="#ffffff", fg="black", anchor="w")\
-            .pack(fill="x", pady=(8, 4))
-        self.log = tk.Text(right, font=self.F_MONO, height=14,
-                           wrap="word", bg="#fafafa")
-        self.log.pack(fill="both", expand=True)
-        sb = tk.Scrollbar(self.log, command=self.log.yview)
-        self.log.configure(yscrollcommand=sb.set)
+        if wide:
+            # Controls left, parameters right.
+            self.col_controls.grid(row=0, column=0, sticky="nsew")
+            self.col_params.grid(row=0, column=1, sticky="nsew")
+            body.columnconfigure(0, weight=3, uniform="cols")
+            body.columnconfigure(1, weight=2, uniform="cols")
+            body.rowconfigure(0, weight=1)
+        else:
+            # Stacked: controls on top (primary action reachable), params below.
+            self.col_controls.grid(row=0, column=0, sticky="nsew")
+            self.col_params.grid(row=1, column=0, sticky="nsew")
+            body.columnconfigure(0, weight=1)
+            body.rowconfigure(0, weight=1)
 
     # ------------------------------------------------------------------
     # Param editing
     # ------------------------------------------------------------------
     def _edit_param(self, key, label, unit):
+        if self.busy:
+            self._log("Busy — wait for the current cycle to finish.")
+            return
+
         def apply(v):
             self.params[key] = int(v)
-            self._param_labels[key].config(text=str(v))
-        NumpadDialog(self, f"Set {label}",
-                     default=str(self.params[key]), unit=unit, on_ok=apply)
+            self._param_vars[key].set(str(v))
+
+        NumpadDialog(self, f"Set {label}", default=str(self.params[key]),
+                     unit=unit, on_ok=apply)
 
     def _reset_step(self):
         self.step_no = 0
@@ -214,8 +270,8 @@ class StepModeApp(tk.Tk):
 
     def _set_busy(self, flag):
         self.busy = flag
-        self.start_btn.config(state="disabled" if flag else "normal")
-        self.stop_btn.config(state="normal" if flag else "disabled")
+        self.start_btn.set_enabled(not flag)
+        self.stop_btn.set_enabled(flag)
 
     # ------------------------------------------------------------------
     # Button handlers

@@ -92,7 +92,9 @@ The system supports **two modes of operation**, depending on how much you want t
 | Mode | Best for | How to launch |
 |------|----------|----------------|
 | **1. Fully automated** | A defined peptide sequence; the whole run is unattended. | Edit + run a notebook (`run_synthesis_rink.ipynb` / `run_synthesis_trityl.ipynb`). |
-| **2. Step-by-step** | One amino acid at a time, hand-loaded into the vessel. | Touchscreen GUI: `python step_mode.py`. |
+| **2. Step-by-step** | One amino acid at a time, hand-loaded into the vessel. | Touch GUI: `python step_mode.py`. |
+
+> Both GUIs (`step_mode.py` and `clean_mode.py`) use an Apple-style, **responsive** touch layout: large tap targets and an on-screen numpad, panels that sit side-by-side on a laptop or tablet-landscape and stack into a single scrollable column on a phone or tablet-portrait. They're equally usable over VNC from a phone/tablet or directly on the Pi's touchscreen. Press **Esc** to leave full-screen.
 
 #### Mode 1 — Fully Automated (notebook)
 
@@ -182,8 +184,8 @@ Available operations (both methods):
 2. Open terminal
 3. cd ~/SPSS_public
 4. conda activate spss-env
-5. python src/main.py
-6. Press "Initiation" button
+5. python step_mode.py
+6. Press "Init Pump", then "START CYCLE"
 ```
 
 ### Emergency Stop
@@ -211,7 +213,8 @@ SPSS_public/
 ├── clean_mode.py          # Line-cleaning GUI: wash / purge / air-gap selected lines
 ├── src/
 │   ├── main.py             # Minimal touchscreen launcher (init / stop / quit)
-│   ├── misc_ops.py         # Cleaning GUI + shared touch widgets (NumpadDialog, ValvePicker)
+│   ├── ui_kit.py           # Apple-style responsive touch toolkit (buttons, cards, numpad, valve picker)
+│   ├── misc_ops.py         # Legacy cleaning GUI + original touch widgets
 │   ├── ops.py              # Synthesis primitives (coupling, deprotection, washes, step_cycle)
 │   ├── utils.py            # Pump serial helpers
 │   ├── outlet_dict.csv     # Valve mapping
@@ -226,4 +229,4 @@ SPSS_public/
 
 ---
 
-*Last updated: May 2026*
+*Last updated: June 2026*

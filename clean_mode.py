@@ -7,11 +7,12 @@
 #   - Add Air Gap  — push residual liquid through the selected lines
 #
 # Each operation runs line-by-line in a background thread so the GUI stays
-# responsive and Stop can abort cleanly between lines.
+# responsive and Stop can abort cleanly between lines. The Apple-styled layout
+# reflows for touch: parameters beside the actions on a wide screen, stacked
+# into one scrollable column on a phone / tablet-portrait screen.
 
 import sys
 import time
-import platform
 import threading
 import tkinter as tk
 from tkinter import messagebox
@@ -20,11 +21,17 @@ from concurrent.futures import ThreadPoolExecutor
 try:
     from src.ops import initiation, wash_tubing, purge, add_air_gap
     from src.utils import send_command, wait_for_completion
-    from src.misc_ops import NumpadDialog, ValvePicker
+    from src.ui_kit import (
+        COLORS, WIDE_BREAKPOINT, make_fonts, make_header, value_pill,
+        RoundedButton, Card, ScrollFrame, NumpadDialog, ValvePicker,
+    )
 except Exception:
     from ops import initiation, wash_tubing, purge, add_air_gap
     from utils import send_command, wait_for_completion
-    from misc_ops import NumpadDialog, ValvePicker
+    from ui_kit import (
+        COLORS, WIDE_BREAKPOINT, make_fonts, make_header, value_pill,
+        RoundedButton, Card, ScrollFrame, NumpadDialog, ValvePicker,
+    )
 
 
 # ============================================================================
@@ -53,17 +60,12 @@ class CleanModeApp(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title("Line Cleaning")
-        self.configure(bg="#ffffff")
+        self.configure(bg=COLORS["bg"])
         self.attributes("-fullscreen", True)
         self.bind("<Escape>", self._toggle_fullscreen)
         self.bind("<Control-q>", lambda e: self._quit())
 
-        base = ".SF NS Text" if platform.system() == "Darwin" else "Helvetica"
-        self.F_HUGE = (base, 28, "bold")
-        self.F_BIG  = (base, 22, "bold")
-        self.F_MED  = (base, 18, "bold")
-        self.F_STD  = (base, 14)
-        self.F_MONO = ("Menlo" if platform.system() == "Darwin" else "Consolas", 13)
+        self.fonts = make_fonts(self)
 
         # Mutable state ------------------------------------------------------
         self.params = dict(DEFAULTS)
@@ -71,6 +73,7 @@ class CleanModeApp(tk.Tk):
         self.busy = False
         self.stop_event = threading.Event()
         self.pool = ThreadPoolExecutor(max_workers=1)
+        self._wide = None
 
         self._build_ui()
         self._log("Ready. Select the lines to clean, then choose an action.")
@@ -79,110 +82,166 @@ class CleanModeApp(tk.Tk):
     # UI
     # ------------------------------------------------------------------
     def _build_ui(self):
-        header = tk.Frame(self, bg="#0078d4", height=80)
-        header.pack(fill="x")
-        tk.Label(header, text="Line Cleaning",
-                 bg="#0078d4", fg="white", font=self.F_HUGE)\
-            .place(relx=0.5, rely=0.5, anchor="center")
+        f = self.fonts
+        make_header(self, f, "Line Cleaning",
+                    "Wash, purge, or air-gap the selected valve lines").pack(fill="x")
 
-        body = tk.Frame(self, bg="#ffffff")
-        body.pack(fill="both", expand=True, padx=16, pady=12)
+        scroller = ScrollFrame(self)
+        scroller.pack(fill="both", expand=True)
+        body = scroller.body
 
-        # Left: line selector + parameter grid -----------------------------
-        left = tk.Frame(body, bg="#ffffff")
-        left.pack(side="left", fill="both", expand=True, padx=(0, 12))
+        self.col_actions = tk.Frame(body, bg=COLORS["bg"])
+        self.col_setup = tk.Frame(body, bg=COLORS["bg"])
 
-        tk.Label(left, text="Lines to clean", font=self.F_BIG,
-                 bg="#ffffff", fg="black").pack(anchor="w", pady=(0, 6))
+        self._build_actions(self.col_actions)
+        self._build_setup(self.col_setup)
 
-        sel = tk.Frame(left, bg="#ffffff")
-        sel.pack(fill="x", pady=(0, 10))
-        tk.Button(sel, text="Select Lines", font=self.F_MED, bg="#0078d4",
-                  fg="white", bd=0, activebackground="#005a9e",
-                  command=self._pick_valves)\
-            .pack(side="left", padx=(0, 10), ipadx=10, ipady=4)
-        self.valve_lbl = tk.Label(sel, text=str(self.valves), font=self.F_MED,
-                                  bg="#e9ecef", fg="black", anchor="w")
-        self.valve_lbl.pack(side="left", fill="x", expand=True)
+        body.bind("<Configure>", self._on_resize)
 
-        tk.Label(left, text="Parameters", font=self.F_BIG,
-                 bg="#ffffff", fg="black").pack(anchor="w", pady=(6, 6))
+    # -- left/top: actions + status ------------------------------------
+    def _build_actions(self, parent):
+        f = self.fonts
+        pad = {"padx": 14, "pady": 8}
 
-        self._param_labels = {}
-        rows = [
-            ("wash_volume",    "Wash volume / cycle", "µL"),
-            ("wash_repeats",   "Wash repeats",        "x"),
-            ("reagent_volume", "Purge reagent volume","µL"),
-            ("dmf_volume",     "Purge DMF wash",      "µL"),
-            ("airgap_volume",  "Air-gap volume",      "µL"),
-        ]
-        grid = tk.Frame(left, bg="#ffffff")
-        grid.pack(fill="x")
-        for i, (key, label, unit) in enumerate(rows):
-            tk.Label(grid, text=label, font=self.F_MED,
-                     bg="#ffffff", fg="black", anchor="w")\
-                .grid(row=i, column=0, sticky="w", padx=(0, 8), pady=4)
-            val = tk.Label(grid, text=str(self.params[key]), font=self.F_MED,
-                           bg="#e9ecef", fg="black", width=8, anchor="e")
-            val.grid(row=i, column=1, sticky="e", padx=(0, 8), pady=4)
-            tk.Label(grid, text=unit, font=self.F_STD,
-                     bg="#ffffff", fg="black", width=4, anchor="w")\
-                .grid(row=i, column=2, sticky="w", padx=(0, 8), pady=4)
-            tk.Button(grid, text="Set", font=self.F_STD, bg="#6c757d",
-                      fg="white", bd=0, activebackground="#5a6268",
-                      command=lambda k=key, lbl=label, u=unit: self._edit_param(k, lbl, u))\
-                .grid(row=i, column=3, sticky="ew", padx=(0, 0), pady=4, ipadx=10)
-            self._param_labels[key] = val
-        grid.columnconfigure(0, weight=1)
+        self.wash_btn = RoundedButton(
+            parent, text="WASH TUBING", command=self._on_wash,
+            fill=COLORS["green"], press_fill=COLORS["green_press"],
+            font=f["btn_lg"], height=78, radius=22)
+        self.wash_btn.pack(fill="x", **pad)
 
-        # Right: actions + status ------------------------------------------
-        right = tk.Frame(body, bg="#ffffff")
-        right.pack(side="right", fill="both", expand=True)
+        self.purge_btn = RoundedButton(
+            parent, text="PURGE", command=self._on_purge,
+            fill=COLORS["blue"], press_fill=COLORS["blue_press"],
+            font=f["btn_lg"], height=78, radius=22)
+        self.purge_btn.pack(fill="x", **pad)
 
-        self.wash_btn = tk.Button(
-            right, text="WASH TUBING", font=self.F_HUGE,
-            bg="#28a745", fg="white", bd=0, activebackground="#218838",
-            command=self._on_wash)
-        self.wash_btn.pack(fill="x", ipady=18, pady=(0, 8))
+        self.airgap_btn = RoundedButton(
+            parent, text="ADD AIR GAP", command=self._on_airgap,
+            fill=COLORS["gray"], press_fill=COLORS["gray_press"],
+            font=f["btn"], height=64, radius=20)
+        self.airgap_btn.pack(fill="x", **pad)
 
-        self.purge_btn = tk.Button(
-            right, text="PURGE", font=self.F_HUGE,
-            bg="#0078d4", fg="white", bd=0, activebackground="#005a9e",
-            command=self._on_purge)
-        self.purge_btn.pack(fill="x", ipady=18, pady=(0, 8))
+        sec = tk.Frame(parent, bg=COLORS["bg"])
+        sec.pack(fill="x", **pad)
+        self.stop_btn = RoundedButton(
+            sec, text="Stop", command=self._on_stop, fill=COLORS["red"],
+            press_fill=COLORS["red_press"], font=f["btn"], height=60)
+        self.stop_btn.pack(side="left", expand=True, fill="x", padx=(0, 5))
+        self.stop_btn.set_enabled(False)
+        RoundedButton(sec, text="Init Pump", command=self._on_init,
+                      fill=COLORS["blue"], press_fill=COLORS["blue_press"],
+                      font=f["btn"], height=60).pack(side="left", expand=True,
+                                                     fill="x", padx=5)
+        RoundedButton(sec, text="Quit", command=self._quit, fill=COLORS["gray"],
+                      press_fill=COLORS["gray_press"], font=f["btn"],
+                      height=60).pack(side="left", expand=True, fill="x",
+                                      padx=(5, 0))
 
-        self.airgap_btn = tk.Button(
-            right, text="ADD AIR GAP", font=self.F_BIG,
-            bg="#6c757d", fg="white", bd=0, activebackground="#5a6268",
-            command=self._on_airgap)
-        self.airgap_btn.pack(fill="x", ipady=12, pady=(0, 8))
-
-        # Secondary controls
-        sec = tk.Frame(right, bg="#ffffff")
-        sec.pack(fill="x", pady=(0, 8))
-        self.stop_btn = tk.Button(
-            sec, text="Stop", font=self.F_BIG,
-            bg="#dc3545", fg="white", bd=0, activebackground="#c82333",
-            command=self._on_stop, state="disabled")
-        self.stop_btn.pack(side="left", expand=True, fill="x",
-                           padx=(0, 4), ipady=10)
-        tk.Button(sec, text="Init Pump", font=self.F_BIG,
-                  bg="#0078d4", fg="white", bd=0, activebackground="#005a9e",
-                  command=self._on_init)\
-            .pack(side="left", expand=True, fill="x", padx=(4, 4), ipady=10)
-        tk.Button(sec, text="Quit", font=self.F_BIG,
-                  bg="#6c757d", fg="white", bd=0, activebackground="#5a6268",
-                  command=self._quit)\
-            .pack(side="left", expand=True, fill="x", padx=(4, 0), ipady=10)
-
-        tk.Label(right, text="Status", font=self.F_BIG,
-                 bg="#ffffff", fg="black", anchor="w")\
-            .pack(fill="x", pady=(8, 4))
-        self.log = tk.Text(right, font=self.F_MONO, height=14,
-                           wrap="word", bg="#fafafa")
-        self.log.pack(fill="both", expand=True)
-        sb = tk.Scrollbar(self.log, command=self.log.yview)
+        log_card = Card(parent, padding=12)
+        log_card.pack(fill="both", expand=True, **pad)
+        lc = log_card.inner
+        tk.Label(lc, text="STATUS", bg=COLORS["card"], fg=COLORS["secondary"],
+                 font=f["small"]).pack(anchor="w", pady=(0, 6))
+        log_wrap = tk.Frame(lc, bg=COLORS["card"])
+        log_wrap.pack(fill="both", expand=True)
+        self.log = tk.Text(log_wrap, font=f["mono"], height=10, wrap="word",
+                           bg=COLORS["card"], fg=COLORS["label"], bd=0,
+                           highlightthickness=0, relief="flat")
+        self.log.pack(side="left", fill="both", expand=True)
+        sb = tk.Scrollbar(log_wrap, command=self.log.yview)
+        sb.pack(side="right", fill="y")
         self.log.configure(yscrollcommand=sb.set)
+
+    # -- right/bottom: line selector + parameters ----------------------
+    def _build_setup(self, parent):
+        f = self.fonts
+
+        # Lines card
+        lines_card = Card(parent)
+        lines_card.pack(fill="x", padx=14, pady=8)
+        lc = lines_card.inner
+        tk.Label(lc, text="LINES TO CLEAN", bg=COLORS["card"],
+                 fg=COLORS["secondary"], font=f["small"]).pack(anchor="w",
+                                                               pady=(0, 8))
+        self.valve_lbl = tk.Label(lc, text=self._fmt_valves(), bg=COLORS["field"],
+                                  fg=COLORS["label"], font=f["value"], anchor="w",
+                                  padx=12, pady=8, justify="left", wraplength=1)
+        self.valve_lbl.pack(fill="x", pady=(0, 8))
+        # Keep the wrap width in sync with the label's actual width.
+        self.valve_lbl.bind("<Configure>",
+                            lambda e: self.valve_lbl.config(wraplength=e.width - 24))
+        RoundedButton(lc, text="Select Lines", command=self._pick_valves,
+                      fill=COLORS["blue"], press_fill=COLORS["blue_press"],
+                      font=f["btn"], height=54).pack(fill="x")
+
+        # Parameters card
+        card = Card(parent)
+        card.pack(fill="both", expand=True, padx=14, pady=8)
+        c = card.inner
+        tk.Label(c, text="PARAMETERS", bg=COLORS["card"], fg=COLORS["secondary"],
+                 font=f["small"]).pack(anchor="w", pady=(0, 8))
+
+        rows = [
+            ("wash_volume",    "Wash volume / cycle",  "µL"),
+            ("wash_repeats",   "Wash repeats",         "x"),
+            ("reagent_volume", "Purge reagent volume", "µL"),
+            ("dmf_volume",     "Purge DMF wash",       "µL"),
+            ("airgap_volume",  "Air-gap volume",       "µL"),
+        ]
+        self._param_vars = {}
+        for i, (key, label, unit) in enumerate(rows):
+            if i:
+                tk.Frame(c, bg=COLORS["hairline"], height=1).pack(fill="x")
+            self._param_row(c, key, label, unit)
+
+    def _param_row(self, parent, key, label, unit):
+        f = self.fonts
+        row = tk.Frame(parent, bg=COLORS["card"])
+        row.pack(fill="x", pady=6)
+        tk.Label(row, text=label, bg=COLORS["card"], fg=COLORS["label"],
+                 font=f["body"], anchor="w").pack(side="left")
+        RoundedButton(row, text="Set",
+                      command=lambda: self._edit_param(key, label, unit),
+                      fill=COLORS["field"], press_fill=COLORS["hairline"],
+                      fg=COLORS["blue"], font=f["small"], height=40, radius=12,
+                      container_bg=COLORS["card"]).pack(side="right", padx=(8, 0))
+        tk.Label(row, text=unit, bg=COLORS["card"], fg=COLORS["secondary"],
+                 font=f["small"], width=3).pack(side="right")
+        var = tk.StringVar(value=str(self.params[key]))
+        value_pill(row, f, textvariable=var, width=7).pack(side="right")
+        self._param_vars[key] = var
+
+    def _fmt_valves(self):
+        return ", ".join(str(v) for v in self.valves) if self.valves else "none"
+
+    # ------------------------------------------------------------------
+    # Responsive layout
+    # ------------------------------------------------------------------
+    def _on_resize(self, event):
+        wide = event.width >= WIDE_BREAKPOINT
+        if wide != self._wide:
+            self._wide = wide
+            self._relayout(wide)
+
+    def _relayout(self, wide):
+        body = self.col_actions.master
+        self.col_actions.grid_forget()
+        self.col_setup.grid_forget()
+        for i in range(2):
+            body.columnconfigure(i, weight=0)
+            body.rowconfigure(i, weight=0)
+
+        if wide:
+            self.col_actions.grid(row=0, column=0, sticky="nsew")
+            self.col_setup.grid(row=0, column=1, sticky="nsew")
+            body.columnconfigure(0, weight=3, uniform="cols")
+            body.columnconfigure(1, weight=2, uniform="cols")
+            body.rowconfigure(0, weight=1)
+        else:
+            self.col_actions.grid(row=0, column=0, sticky="nsew")
+            self.col_setup.grid(row=1, column=0, sticky="nsew")
+            body.columnconfigure(0, weight=1)
+            body.rowconfigure(0, weight=1)
 
     # ------------------------------------------------------------------
     # Selectors
@@ -191,17 +250,25 @@ class CleanModeApp(tk.Tk):
         if self.busy:
             self._log("Busy — wait for the current job to finish.")
             return
+
+        def apply(v):
+            self.valves = v
+            self.valve_lbl.config(text=self._fmt_valves())
+
         ValvePicker(self, "Select Lines", valves=SELECTABLE_VALVES,
-                    default=self.valves,
-                    on_ok=lambda v: (setattr(self, "valves", v),
-                                     self.valve_lbl.config(text=str(v))))
+                    default=self.valves, on_ok=apply)
 
     def _edit_param(self, key, label, unit):
+        if self.busy:
+            self._log("Busy — wait for the current job to finish.")
+            return
+
         def apply(v):
             self.params[key] = int(v)
-            self._param_labels[key].config(text=str(v))
-        NumpadDialog(self, f"Set {label}",
-                     default=str(self.params[key]), unit=unit, on_ok=apply)
+            self._param_vars[key].set(str(v))
+
+        NumpadDialog(self, f"Set {label}", default=str(self.params[key]),
+                     unit=unit, on_ok=apply)
 
     # ------------------------------------------------------------------
     # Logging / busy state
@@ -216,11 +283,9 @@ class CleanModeApp(tk.Tk):
 
     def _set_busy(self, flag):
         self.busy = flag
-        state = "disabled" if flag else "normal"
-        self.wash_btn.config(state=state)
-        self.purge_btn.config(state=state)
-        self.airgap_btn.config(state=state)
-        self.stop_btn.config(state="normal" if flag else "disabled")
+        for btn in (self.wash_btn, self.purge_btn, self.airgap_btn):
+            btn.set_enabled(not flag)
+        self.stop_btn.set_enabled(flag)
 
     def _check_stop(self):
         if self.stop_event.is_set():
@@ -238,7 +303,7 @@ class CleanModeApp(tk.Tk):
             return
         self._set_busy(True)
         self.stop_event.clear()
-        self._log(f"--- {label}: lines {self.valves} ---")
+        self._log(f"--- {label}: lines {self._fmt_valves()} ---")
         params = dict(self.params)
         valves = list(self.valves)
         self.pool.submit(self._run_job, label, job_fn, params, valves)

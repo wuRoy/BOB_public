@@ -339,7 +339,7 @@ cat > "$DESKTOP_DIR/SPSS-Synthesis.desktop" << EOF
 [Desktop Entry]
 Name=SPSS Synthesis
 Comment=Start Peptide Synthesis System
-Exec=bash -c "cd $ACTUAL_HOME/SPSS_public && source $ACTUAL_HOME/miniforge3/etc/profile.d/conda.sh && conda activate spss-env && python src/main.py"
+Exec=bash -c "cd $ACTUAL_HOME/SPSS_public && source $ACTUAL_HOME/miniforge3/etc/profile.d/conda.sh && conda activate spss-env && python step_mode.py"
 Icon=application-x-executable
 Terminal=true
 Type=Application
@@ -351,7 +351,7 @@ cat > "$DESKTOP_DIR/SPSS-Cleaning.desktop" << EOF
 [Desktop Entry]
 Name=SPSS Cleaning
 Comment=Start Cleaning System
-Exec=bash -c "cd $ACTUAL_HOME/SPSS_public && source $ACTUAL_HOME/miniforge3/etc/profile.d/conda.sh && conda activate spss-env && python src/misc_ops.py"
+Exec=bash -c "cd $ACTUAL_HOME/SPSS_public && source $ACTUAL_HOME/miniforge3/etc/profile.d/conda.sh && conda activate spss-env && python clean_mode.py"
 Icon=application-x-executable
 Terminal=true
 Type=Application
@@ -409,8 +409,8 @@ echo ""
 read -p "Select option (1-4): " choice
 
 case $choice in
-    1) python src/main.py ;;
-    2) python src/misc_ops.py ;;
+    1) python step_mode.py ;;
+    2) python clean_mode.py ;;
     3) jupyter notebook ;;
     4) exit 0 ;;
     *) echo "Invalid option"; exit 1 ;;
