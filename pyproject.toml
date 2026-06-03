@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "spss"
+version = "0.1.0"
+description = "SPSS Automated Peptide Synthesis System"
+requires-python = ">=3.9"
+dependencies = [
+    "uldaq",
+    "pyserial",
+]
+
+# Expose the `src` package so `import src.ops`, `from src.utils import ...`,
+# etc. resolve from anywhere once the project is installed with `pip install -e .`.
+# This replaces per-notebook sys.path manipulation.
+[tool.setuptools]
+packages = ["src"]
