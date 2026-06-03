@@ -61,6 +61,8 @@ apt upgrade -y
 apt dist-upgrade -y
 
 # Install essential packages
+# gcc/g++/make and libusb-1.0-0-dev are required to build the native libuldaq
+# C library (the `uldaq` pip package is only a Python wrapper around it).
 apt install -y \
     git \
     curl \
@@ -73,7 +75,11 @@ apt install -y \
     realvnc-vnc-server \
     realvnc-vnc-viewer \
     dnsmasq \
-    hostapd
+    hostapd \
+    gcc \
+    g++ \
+    make \
+    libusb-1.0-0-dev
 
 echo -e "${GREEN}[Step 1/8] System update complete!${NC}"
 echo ""
@@ -138,9 +144,43 @@ else
         numpy pandas scipy pip -y
 fi
 
-# Install pip packages
-echo "Installing uldaq and pyserial..."
-sudo -u $ACTUAL_USER "$CONDA_BIN" run -n spss-env pip install uldaq pyserial jupyter
+# Build and install the native libuldaq C library. The `uldaq` pip package is
+# only a Python wrapper and fails at import time if libuldaq.so is not present
+# on the system, so this must happen BEFORE the pip install below.
+if ldconfig -p | grep -q libuldaq; then
+    echo -e "${YELLOW}libuldaq is already installed. Skipping build...${NC}"
+else
+    echo "Building and installing libuldaq C library..."
+    ULDAQ_SRC=""
+    if [ -d "$ACTUAL_HOME/SPSS_public/libuldaq-1.2.1" ]; then
+        ULDAQ_SRC="$ACTUAL_HOME/SPSS_public/libuldaq-1.2.1"
+    elif [ -f "$ACTUAL_HOME/SPSS_public/libuldaq-1.2.1.tar.bz2" ]; then
+        echo "Extracting libuldaq-1.2.1.tar.bz2..."
+        tar -xjf "$ACTUAL_HOME/SPSS_public/libuldaq-1.2.1.tar.bz2" -C "$ACTUAL_HOME/SPSS_public"
+        ULDAQ_SRC="$ACTUAL_HOME/SPSS_public/libuldaq-1.2.1"
+    fi
+
+    if [ -n "$ULDAQ_SRC" ]; then
+        cd "$ULDAQ_SRC"
+        ./configure && make && make install
+        ldconfig
+        cd "$ACTUAL_HOME/SPSS_public"
+        echo -e "${GREEN}libuldaq C library installed!${NC}"
+    else
+        echo -e "${RED}libuldaq source not found in $ACTUAL_HOME/SPSS_public; the uldaq Python package will not work until it is built.${NC}"
+    fi
+fi
+
+# Install the project in editable mode. This installs its dependencies
+# (uldaq, pyserial) AND puts the `src` package on the Python path, so notebooks
+# and scripts can `import src.ops` from anywhere without sys.path hacks.
+echo "Installing the SPSS project (editable) and Jupyter..."
+if [ -f "$ACTUAL_HOME/SPSS_public/pyproject.toml" ]; then
+    sudo -u $ACTUAL_USER "$CONDA_BIN" run -n spss-env pip install -e "$ACTUAL_HOME/SPSS_public" jupyter
+else
+    echo -e "${YELLOW}pyproject.toml not found; installing dependencies directly.${NC}"
+    sudo -u $ACTUAL_USER "$CONDA_BIN" run -n spss-env pip install uldaq pyserial jupyter
+fi
 
 echo -e "${GREEN}[Step 3/8] Python environment ready!${NC}"
 echo ""
