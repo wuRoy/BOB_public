@@ -48,9 +48,10 @@ If you're starting from a blank SD card, first install Raspberry Pi OS using the
 official **Raspberry Pi Imager** and follow Raspberry Pi's official guide:
 
 - Download the imager: <https://www.raspberrypi.com/software/>
+- Install the imager and the lastest version of Raspberry Pi OS
 - Installation guide: <https://www.raspberrypi.com/documentation/computers/getting-started.html#installing-the-operating-system>
 
-Once the Pi boots into Raspberry Pi OS, continue with the setup below.
+Once the Pi boots into Raspberry Pi OS, put the SD card back and continue with the setup below.
 
 ### Quick Setup (Recommended)
 
@@ -66,7 +67,7 @@ This will automatically:
 - Install Miniforge (conda package manager)
 - Create the `spss-env` Python environment
 - Install VS Code
-- Configure VNC remote desktop
+- Configure VNC remote desktop (RealVNC server, enabled at boot)
 - Set up the WiFi hotspot
 
 ### Manual Setup
@@ -167,6 +168,18 @@ Available operations (both methods):
 - **Initiation** — reset the syringe pump
 
 ### Remote Access (VNC)
+
+`setup.sh` configures VNC with these defaults:
+
+| Setting | Default |
+|---------|---------|
+| Server | RealVNC (`vncserver-x11-serviced`), enabled at boot |
+| Display server | X11 (required by RealVNC; Wayland is switched off) |
+| Address | `raspberrypi.local:1` (port `5900`) |
+| Login | Your Raspberry Pi user credentials |
+| Password | Set on first connect, or run `vncpasswd` as the user |
+
+To connect:
 
 1. Connect to the `royspss` WiFi network
 2. Open a VNC Viewer on your computer

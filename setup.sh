@@ -195,36 +195,40 @@ echo ""
 # =============================================================================
 echo -e "${GREEN}[Step 5/8] Configuring VNC Server for remote access...${NC}"
 
-# Enable VNC at boot
-systemctl enable vncserver-x11-serviced.service 2>/dev/null || true
-systemctl start vncserver-x11-serviced.service 2>/dev/null || true
+# RealVNC on Raspberry Pi OS is enabled through raspi-config, not by a bare
+# `systemctl enable`. raspi-config performs the extra configuration the service
+# needs, so we use its non-interactive interface here.
+if command -v raspi-config &> /dev/null; then
+    # RealVNC's server only works under X11. The current Raspberry Pi OS
+    # (Bookworm) desktop defaults to Wayland, under which the VNC service starts
+    # but never serves a session. Switch the desktop back to X11 first.
+    # do_wayland W1 = X11 (labwc/openbox), W2 = Wayland (wayfire).
+    if raspi-config nonint do_wayland W1; then
+        echo "Display server set to X11 (required by RealVNC)."
+    else
+        echo -e "${YELLOW}Could not switch to X11; if VNC shows a black screen, set 'X11' in raspi-config > Advanced > Wayland.${NC}"
+    fi
 
-# Create VNC server systemd service for user
-mkdir -p /etc/systemd/system/vncserver@.service.d
-
-if [ ! -f "/etc/systemd/system/vncserver@.service" ]; then
-    cat > /etc/systemd/system/vncserver@.service << 'EOF'
-[Unit]
-Description=Start VNC Server at boot
-After=syslog.target network.target
-
-[Service]
-Type=forking
-User=%i
-ExecStartPre=-/usr/bin/vncserver -kill :1
-ExecStart=/usr/bin/vncserver :1 -geometry 1920x1080 -depth 24
-ExecStop=/usr/bin/vncserver -kill :1
-
-[Install]
-WantedBy=multi-user.target
-EOF
-
-    systemctl daemon-reload
-    systemctl enable vncserver@$ACTUAL_USER.service 2>/dev/null || true
+    # do_vnc 0 = enable, 1 = disable
+    raspi-config nonint do_vnc 0
+    echo "RealVNC server enabled via raspi-config."
+else
+    echo -e "${YELLOW}raspi-config not found; enabling the RealVNC service directly.${NC}"
 fi
 
-echo -e "${GREEN}[Step 5/8] VNC Server configured!${NC}"
-echo -e "${YELLOW}Note: You may need to set a VNC password by running 'vncpasswd' as the user${NC}"
+# Make sure the service is enabled at boot and started now. These are NOT
+# silenced: if VNC genuinely fails to start we want it visible in the log
+# rather than a misleading "configured!" message.
+systemctl enable vncserver-x11-serviced.service || true
+systemctl restart vncserver-x11-serviced.service || true
+
+# Report the real status so a failure here is obvious.
+if systemctl is-active --quiet vncserver-x11-serviced.service; then
+    echo -e "${GREEN}[Step 5/8] VNC Server is running!${NC}"
+else
+    echo -e "${RED}[Step 5/8] VNC Server is NOT running. Check: systemctl status vncserver-x11-serviced.service${NC}"
+fi
+echo -e "${YELLOW}Note: On first connect you may be prompted to set a VNC password, or run 'vncpasswd' as the user.${NC}"
 echo ""
 
 # =============================================================================
