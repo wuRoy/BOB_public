@@ -162,7 +162,16 @@ else
 
     if [ -n "$ULDAQ_SRC" ]; then
         cd "$ULDAQ_SRC"
-        ./configure && make && make install
+        # Build if the .so is not already present (fresh checkout).
+        if [ ! -f "src/.libs/libuldaq.so.1.2.1" ]; then
+            ./configure && make
+        fi
+        # Install directly — `make install` can fail on autotools timestamp
+        # mismatches when the source tree was already built on another machine.
+        SO="src/.libs/libuldaq.so.1.2.1"
+        cp "$SO" /usr/local/lib/
+        ln -sf /usr/local/lib/libuldaq.so.1.2.1 /usr/local/lib/libuldaq.so.1
+        ln -sf /usr/local/lib/libuldaq.so.1 /usr/local/lib/libuldaq.so
         ldconfig
         cd "$ACTUAL_HOME/BOB_public"
         echo -e "${GREEN}libuldaq C library installed!${NC}"
