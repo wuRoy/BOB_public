@@ -20,14 +20,14 @@ from tkinter import messagebox
 from concurrent.futures import ThreadPoolExecutor
 
 try:
-    from src.ops import initiation, step_cycle, StepCycleAborted
+    from src.ops import initiation, step_cycle, vacuum_gas, StepCycleAborted
     from src.utils import send_command
     from src.ui_kit import (
         COLORS, WIDE_BREAKPOINT, make_fonts, make_header, value_pill,
         RoundedButton, Card, ScrollFrame, NumpadDialog,
     )
 except Exception:
-    from ops import initiation, step_cycle, StepCycleAborted
+    from ops import initiation, step_cycle, vacuum_gas, StepCycleAborted
     from utils import send_command
     from ui_kit import (
         COLORS, WIDE_BREAKPOINT, make_fonts, make_header, value_pill,
@@ -145,6 +145,10 @@ class StepModeApp(tk.Tk):
                       fill=COLORS["blue"], press_fill=COLORS["blue_press"],
                       font=f["btn"], height=60).pack(side="left", expand=True,
                                                      fill="x", padx=5)
+        self.vacuum_btn = RoundedButton(
+            sec, text="Vacuum", command=self._on_vacuum, fill=COLORS["blue"],
+            press_fill=COLORS["blue_press"], font=f["btn"], height=60)
+        self.vacuum_btn.pack(side="left", expand=True, fill="x", padx=5)
         RoundedButton(sec, text="Quit", command=self._quit, fill=COLORS["gray"],
                       press_fill=COLORS["gray_press"], font=f["btn"],
                       height=60).pack(side="left", expand=True, fill="x",
@@ -292,6 +296,28 @@ class StepModeApp(tk.Tk):
                 err = str(e)
                 self.after(0, lambda: (self._log(f"Init error: {err}"),
                                        messagebox.showerror("Init Error", err)))
+            finally:
+                self.after(0, lambda: self._set_busy(False))
+
+        self.pool.submit(job)
+
+    def _on_vacuum(self):
+        if self.busy:
+            self._log("Busy — try again when the current cycle finishes.")
+            return
+        self._set_busy(True)
+        self.stop_event.clear()
+        vacuum_time = self.params["vacuum_time"]
+        self._log(f"Vacuuming reaction vessel for {vacuum_time} s…")
+
+        def job():
+            try:
+                vacuum_gas(sleeping_time=vacuum_time)
+                self.after(0, lambda: self._log("Vacuum complete."))
+            except Exception as e:
+                err = str(e)
+                self.after(0, lambda: (self._log(f"Vacuum error: {err}"),
+                                       messagebox.showerror("Vacuum Error", err)))
             finally:
                 self.after(0, lambda: self._set_busy(False))
 
